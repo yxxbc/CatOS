@@ -10,6 +10,10 @@ TEST_OUT_DIR := $(OUT_DIR)/test
 TEST_WORK_DIR := /tmp/catos-archiso-test
 TEST_BUILD_LOCK := /tmp/catos-archiso-test.lock
 TEST_PROFILE_DIR := $(ROOT)/.catos-iso-test
+ARM64_PROFILE_DIR := $(ROOT)/catos-iso-arm64
+ARM64_OUT_DIR := $(OUT_DIR)/arm64
+ARM64_WORK_DIR := /tmp/archiso-arm64
+ARM64_BUILD_LOCK := /tmp/catos-archiso-arm64.lock
 CACHE_DIR := $(ROOT)/.cache
 OWNER := $(shell id -u):$(shell id -g)
 SECURE_BOOT_DIR := ../secureboot
@@ -27,7 +31,11 @@ HOST_COMMANDS := \
 	arch-chroot awk bsdtar curl depmod find flock gzip grub-mkstandalone install mkfs.fat \
 	mcopy mmd modinfo openssl pacstrap python3 sbverify sbsign sha256sum stat xorriso xz zstd
 
-.PHONY: all iso iso-nvidia test vendor doctor check clean distclean
+ARM64_HOST_COMMANDS := \
+	arch-chroot awk bsdtar curl depmod find flock gzip grub-mkstandalone install mkfs.fat \
+	mcopy mmd modinfo pacstrap python3 sha256sum stat xorriso xz zstd
+
+.PHONY: all iso iso-nvidia iso-arm64 test test-arm64 vendor doctor doctor-arm64 repo-arm64 check clean distclean
 
 all: iso
 
@@ -52,6 +60,42 @@ iso-nvidia: doctor
 		cleanup; \
 		"$(ARCHISO)" -v -w "$(WORK_DIR)" -o "$(OUT_DIR)" "$(ROOT)/catos-iso-for-nvidia"; \
 		chown -R "$(OWNER)" "$(OUT_DIR)"'
+
+iso-arm64: doctor-arm64
+	@mkdir -p "$(ARM64_OUT_DIR)"
+	@build_epoch=$$(date +%s); \
+	flock -n "$(ARM64_BUILD_LOCK)" sudo env SOURCE_DATE_EPOCH="$$build_epoch" TZ=UTC \
+		bash -eu -o pipefail -c '\
+		cleanup() { rm -rf -- "$(ARM64_WORK_DIR)"; }; \
+		trap cleanup EXIT INT TERM; \
+		cleanup; \
+		"$(ARCHISO)" -v -w "$(ARM64_WORK_DIR)" -o "$(ARM64_OUT_DIR)" "$(ARM64_PROFILE_DIR)"; \
+		chown -R "$(OWNER)" "$(ARM64_OUT_DIR)"'
+
+test-arm64: doctor-arm64
+	@rm -rf -- "$(TEST_PROFILE_DIR).arm64"; \
+	cp -a "$(ARM64_PROFILE_DIR)" "$(TEST_PROFILE_DIR).arm64"; \
+	trap 'rm -rf -- "$(TEST_PROFILE_DIR).arm64"' EXIT INT TERM; \
+	python3 "$(ROOT)/tools/prepare-test-profile.py" \
+		"$(TEST_PROFILE_DIR).arm64" "$(TEST_PROFILE_DIR).arm64-staged"; \
+	rm -rf -- "$(TEST_OUT_DIR).arm64"; \
+	mkdir -p "$(TEST_OUT_DIR).arm64"; \
+	build_epoch=$$(date +%s); \
+	flock -n "$(ARM64_BUILD_LOCK)" sudo env SOURCE_DATE_EPOCH="$$build_epoch" TZ=UTC \
+		bash -eu -o pipefail -c '\
+		cleanup() { rm -rf -- "$(ARM64_WORK_DIR)-test"; }; \
+		trap cleanup EXIT INT TERM; \
+		cleanup; \
+		"$(ARCHISO)" -v -w "$(ARM64_WORK_DIR)-test" -o "$(TEST_OUT_DIR).arm64" "$(TEST_PROFILE_DIR).arm64-staged"; \
+		chown -R "$(OWNER)" "$(TEST_OUT_DIR).arm64"'
+
+doctor-arm64:
+	@for command in $(ARM64_HOST_COMMANDS); do \
+		command -v "$$command" >/dev/null || { echo "Missing ARM64 build command: $$command" >&2; exit 1; }; \
+	done
+
+repo-arm64:
+	@python3 "$(ROOT)/tools/sync-catos-arm64-repo.py" --output "$(ROOT)/repo/aarch64"
 
 vendor:
 	@verify_pe_signature() { \
@@ -140,11 +184,12 @@ test: doctor
 check:
 	PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile tools/*.py
 	bash -O extglob -n "$(ARCHISO)"
-	bash -n catos-iso/profiledef.sh catos-iso-for-nvidia/profiledef.sh
+	bash -n catos-iso/profiledef.sh catos-iso-for-nvidia/profiledef.sh catos-iso-arm64/profiledef.sh
 
 clean:
 	@flock -n "$(BUILD_LOCK)" sudo rm -rf -- "$(WORK_DIR)"
 	@flock -n "$(TEST_BUILD_LOCK)" sudo rm -rf -- "$(TEST_WORK_DIR)"
+	@flock -n "$(ARM64_BUILD_LOCK)" sudo rm -rf -- "$(ARM64_WORK_DIR)" "$(ARM64_WORK_DIR)-test"
 
 distclean: clean
-	rm -rf -- "$(CACHE_DIR)" "$(OUT_DIR)" "$(TEST_PROFILE_DIR)"
+	rm -rf -- "$(CACHE_DIR)" "$(OUT_DIR)" "$(TEST_PROFILE_DIR)" "$(TEST_PROFILE_DIR).arm64" "$(TEST_PROFILE_DIR).arm64-staged"

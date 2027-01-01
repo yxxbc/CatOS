@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-aarch64
+
+[Action]
+Description = Generating the CatOS ARM64 archiso initramfs preset...
+When = PostTransaction
+Exec = /usr/bin/bash /usr/local/bin/catos-arm64-initramfs

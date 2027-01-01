@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cat > /etc/mkinitcpio.d/linux-aarch64.preset <<'PRESET'
+# Generated for the CatOS ARM64 archiso live image.
+PRESETS=('archiso')
+
+ALL_kver='/boot/Image'
+ALL_config='/etc/mkinitcpio.conf'
+
+archiso_image="/boot/initramfs-linux.img"
+PRESET
+rm -f /boot/initramfs-linux-fallback.img
+mkinitcpio -p linux-aarch64
