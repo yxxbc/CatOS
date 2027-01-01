@@ -15,7 +15,7 @@ arch="aarch64"
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
 # ARM64 kernels are larger than x86_64, so keep the squashfs plain zstd.
-airootfs_image_tool_options=('-comp' 'zstd')
+airootfs_image_tool_options=('-comp' 'gzip' '-b' '256K')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"
