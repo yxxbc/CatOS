@@ -1,4 +1,4 @@
+Server = http://mirrors.ustc.edu.cn/archlinuxarm/$arch/$repo
 Server = http://mirrors.aliyun.com/archlinuxarm/$arch/$repo
 Server = http://mirrors.cernet.edu.cn/archlinuxarm/$arch/$repo
-Server = http://mirrors.ustc.edu.cn/archlinuxarm/$arch/$repo
 Server = http://mirror.archlinuxarm.org/$arch/$repo
